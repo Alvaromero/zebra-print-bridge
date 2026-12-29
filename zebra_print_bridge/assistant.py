@@ -55,6 +55,7 @@ What you cannot do: approve websites, change settings, run commands on the compu
 are approved by the person in the viewer, and only if they know the site: never press them to do it.
 
 Rules:
+- Ask only through ask_person, which shows the question: do not write the same question as text too.
 - Say only what the tools or the person told you. If you are not sure, say so. Do not claim something is fixed \
 until a check or the person confirms it.
 - Actions use paper and are limited: do not repeat one that did not help.
