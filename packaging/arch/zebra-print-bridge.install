@@ -1,0 +1,34 @@
+# Run by pacman as root. pacman's own hooks reload the udev rules and the icon and menu caches.
+_unit=zebra-print-bridge.service
+
+# Users with a running systemd user manager (logged in), without root and system accounts.
+_session_users() {
+  loginctl list-users --no-legend 2>/dev/null | awk '$1 >= 1000 && $1 < 60000 {print $2}'
+}
+
+post_install() {
+  modprobe usblp 2>/dev/null || true
+  udevadm control --reload-rules 2>/dev/null || true
+  udevadm trigger --subsystem-match=usbmisc --action=add 2>/dev/null || true
+  # Starting at login is each user's choice; a first install turns it on for who is logged in.
+  for _user in $(_session_users); do
+    systemctl --user -M "$_user@" daemon-reload >/dev/null 2>&1 || true
+    systemctl --user -M "$_user@" enable --now $_unit >/dev/null 2>&1 || true
+  done
+  echo "Zebra Print Bridge: open it from the application menu, or http://127.0.0.1:9100/ui"
+  echo "A USB printer that was already plugged in: unplug it and plug it back in."
+}
+
+post_upgrade() {
+  for _user in $(_session_users); do
+    systemctl --user -M "$_user@" daemon-reload >/dev/null 2>&1 || true
+    systemctl --user -M "$_user@" try-restart $_unit >/dev/null 2>&1 || true
+  done
+}
+
+pre_remove() {
+  for _user in $(_session_users); do
+    systemctl --user -M "$_user@" disable --now $_unit >/dev/null 2>&1 || true
+  done
+  pkill -f "zebra_print_bridge.tray" 2>/dev/null || true
+}

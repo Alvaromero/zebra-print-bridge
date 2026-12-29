@@ -20,7 +20,7 @@ Hay dos paquetes. Los dos se generan en `dist/`, que no se sube a git:
 1. **Subir la versión.** Está en un solo sitio, `zebra_print_bridge/__init__.py`:
 
    ```python
-   __version__ = "0.6.1"
+   __version__ = "0.7.1"
    ```
 
    El `.deb` y el wheel la leen de ahí. Súbela siempre antes de repartir: `apt` no trata un paquete con la misma versión como una actualización.
@@ -39,7 +39,7 @@ Hay dos paquetes. Los dos se generan en `dist/`, que no se sube a git:
 
    ```bash
    git switch main && git pull
-   git tag v0.6.1 && git push origin v0.6.1
+   git tag v0.7.1 && git push origin v0.7.1
    ```
 
    El [workflow de release](../.github/workflows/release.yml) comprueba que la etiqueta coincide con `__version__`, ejecuta los tests, construye el `.deb` y el wheel en GitHub y los publica con `SHA256SUMS` y una atestación de procedencia firmada. Manda a tu equipo a la página de la release en vez de pasar archivos: así pueden comprobar que lo que instalan se construyó desde el código público (README, "Verifying a download"). Las secciones 3 y 4 de abajo son para construir en local.
@@ -78,6 +78,15 @@ Qué hacen los scripts del paquete:
 - **Sobre una instalación de `install.sh`:** la trata como actualización (respeta la elección) y muestra los archivos que dejó `install.sh`, con el comando `sudo rm` para borrarlos.
 - **Desde una versión anterior a la 0.3.0:** quita la activación antigua "para todos los usuarios" (`systemctl --global`) y la mantiene para los usuarios con la sesión abierta.
 - **Desinstalación:** detiene y desactiva el servicio de los usuarios con la sesión abierta.
+
+### El paquete de pacman (Manjaro, Arch)
+
+```bash
+tools/build_arch.sh                     # -> dist/zebra-print-bridge-<versión>-1-any.pkg.tar.zst
+tools/check_arch_package.sh dist/zebra-print-bridge-<versión>-1-any.pkg.tar.zst manjarolinux/base
+```
+
+Necesita `makepkg`, o Docker en cualquier otra distribución. El segundo comando lo instala en un contenedor desechable, imprime en una impresora virtual y lo desinstala (el USB, el icono y el arranque al iniciar sesión necesitan un escritorio real). Los dos paquetes toman sus archivos de `tools/stage.sh`: si añades un archivo, va ahí.
 
 ## 4. Construir el wheel (opcional)
 

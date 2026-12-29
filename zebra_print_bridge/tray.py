@@ -1,7 +1,8 @@
 """Top-bar icon (AppIndicator): service state, printers, websites waiting, open/start/stop.
 
 Needs PyGObject and the Ayatana AppIndicator typelib:
-    sudo apt install gir1.2-ayatanaappindicator3-0.1
+    sudo apt install gir1.2-ayatanaappindicator3-0.1            (Ubuntu)
+    sudo pacman -S python-gobject gtk3 libayatana-appindicator  (Manjaro, Arch)
 On GNOME the "AppIndicator and KStatusNotifierItem Support" extension shows it (Ubuntu ships it on).
 """
 
@@ -15,6 +16,7 @@ from pathlib import Path
 from .config import ConfigError
 from .control import Control, autostart_state
 from .control import set_autostart as set_service_autostart
+from .distro import install_command
 
 STATIC = Path(__file__).parent / "static"
 POLL_SECONDS = 5
@@ -296,9 +298,7 @@ def main():  # pragma: no cover - needs a graphical session
         return 1
     except (ImportError, ValueError) as exc:
         print(
-            "The top-bar icon needs PyGObject and AppIndicator:\n"
-            "    sudo apt install gir1.2-ayatanaappindicator3-0.1\n"
-            f"({exc})",
+            f"The top-bar icon needs PyGObject and AppIndicator:\n    {install_command('tray')}\n({exc})",
             file=sys.stderr,
         )
         return 1

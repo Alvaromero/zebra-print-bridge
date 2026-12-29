@@ -1,0 +1,24 @@
+# Maintainer: Alvaro Romero <10608006+Alvaromero@users.noreply.github.com>
+# Package for Manjaro and Arch Linux. Built by tools/build_arch.sh, which sets ZPB_SRC (this
+# repository) and ZPB_VERSION (the version in the code).
+pkgname=zebra-print-bridge
+pkgver=${ZPB_VERSION:?run tools/build_arch.sh}
+pkgrel=1
+pkgdesc="Local replacement for Zebra Browser Print on Linux, with virtual printers and a ZPL viewer"
+arch=(any)
+url="https://github.com/Alvaromero/zebra-print-bridge"
+license=(MIT)
+depends=("python>=3.10" systemd)
+optdepends=("libayatana-appindicator: top-bar icon"
+            "python-gobject: top-bar icon"
+            "gtk3: top-bar icon"
+            "libnotify: notice when a website asks to print"
+            "python-pillow: print JPG, GIF, TIFF and WebP images"
+            "poppler: print PDF files")
+backup=(etc/xdg/autostart/zebra-print-bridge-tray.desktop)
+install=zebra-print-bridge.install
+
+package() {
+  "$ZPB_SRC/tools/stage.sh" "$pkgdir"
+  install -D -m 644 "$ZPB_SRC/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}
