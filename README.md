@@ -73,7 +73,7 @@ Files (`dpkg -L zebra-print-bridge` lists them once installed):
 
 What its maintainer scripts do as root: reload udev rules and load `usblp`; refresh the icon and menu caches; for the users logged in, reload their systemd user manager and, on a first install, enable and start their user service; on upgrade, restart the services that are running and warn about leftovers of a previous `install.sh`; on removal, stop and disable the services and close the top-bar icon. They do not download anything, add users, open ports or touch other packages.
 
-What the service does: it listens only on `127.0.0.1:9100`. It connects out only to the printers you configure or search for (TCP 9100, mDNS), to Labelary when you turn the preview on, and to a URL a web app asks it to print (`sendUrl`). No telemetry. Its files live in `~/.config/zebra-print-bridge` and `~/.local/state/zebra-print-bridge`.
+What the service does: it listens only on `127.0.0.1:9100`. It connects out only to the printers you configure or search for (TCP 9100, mDNS), to Labelary when you turn the preview on, to the AI service when you add a key and start the assistant, and to a URL a web app asks it to print (`sendUrl`). No telemetry. Its files live in `~/.config/zebra-print-bridge` and `~/.local/state/zebra-print-bridge`.
 
 ## Daily use
 
@@ -170,6 +170,24 @@ A page for whoever is in front of the printer, without technical terms:
 
 The texts are in `static/i18n.js` (`help.*`); the checks in `troubleshoot.py`.
 
+#### AI assistant (optional)
+
+With an API key, the same page has an assistant that investigates on its own: it runs the checks, fixes what it can, prints a test label, asks what came out and concludes. Without a key nothing is sent anywhere.
+
+Add the key in **Settings → AI assistant** (stored in `settings.json`, readable only by your user) or in `config.json`:
+
+```json
+{"assistant": {"api_key": "sk-or-...", "model": "anthropic/claude-haiku-5.5"}}
+```
+
+It uses [OpenRouter](https://openrouter.ai) by default. `base_url` accepts any service with OpenAI's chat completions API and tool calls, including a local model (`"base_url": "http://127.0.0.1:11434/v1"` for Ollama, no key needed). `"base_url": null` removes the assistant. A key in `/etc/zebra-print-bridge/config.json` can be read by every user of the computer.
+
+Its limits are in the code (`assistant.py`), not only in its instructions:
+
+- Per conversation: 2 test labels, 1 calibration, 2 resumes, only on the chosen printer, and 30 calls to the AI service.
+- It has no way to approve websites, change settings, run commands or send its own ZPL.
+- What is sent: the checks, the jobs with the text of the labels masked, printer and website names, serial numbers, network addresses and what you write. Not your user name. OpenRouter is asked to use only providers that do not keep the data.
+
 ### Settings page
 
 - **Authorized websites:** see above.
@@ -178,7 +196,7 @@ The texts are in `static/i18n.js` (`help.*`); the checks in `troubleshoot.py`.
 - **Default printer:** the one the web app gets from `getDefaultDevice`; "Automatic" uses `default_printer` from `config.json` or the first printer detected.
 - **Service:** version, address, uptime, the files in use and the **Stop service** button.
 
-## AI assistants (MCP)
+## Your own AI assistant (MCP)
 
 `zebra-print-bridge-ctl mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server: an assistant such as Claude Code can check a printer, read the jobs, print a test label and explain what is wrong. For example, in Claude Code:
 
@@ -186,7 +204,7 @@ The texts are in `static/i18n.js` (`help.*`); the checks in `troubleshoot.py`.
 claude mcp add zebra-print-bridge -- zebra-print-bridge-ctl mcp
 ```
 
-It is optional and off until you add it to an assistant; the bridge never calls an AI service on its own and needs no API key. What the assistant reads does go to that assistant's provider, so:
+It is optional and off until you add it to an assistant, and needs no API key in the bridge. What the assistant reads does go to that assistant's provider, so:
 
 - **The text of the labels is masked** (`Jane Roe 42` → `Xxxx Xxx 00`), and images are left out. `--full-zpl` turns the masking off: do not use it with real customer data. Printer names, serial numbers, network addresses, website addresses and your user name are not masked.
 - **It can only act in three ways:** print a test label, calibrate and resume. They are marked as actions, so the assistant's client can ask you first. It cannot approve websites, change settings or send its own ZPL.
@@ -218,6 +236,7 @@ There are three layers, each on top of the previous one:
 | `persist_history` | `true` | Save the job history to disk so it survives a restart |
 | `history_file` | `null` | Where (default `~/.local/state/zebra-print-bridge/history.jsonl`, mode 0600) |
 | `history_max_mb` | `50` | Size limit of the history file; the oldest jobs go first |
+| `assistant` | OpenRouter, no key | AI assistant of "Not printing?": `base_url`, `api_key`, `model` (see [AI assistant](#ai-assistant-optional)) |
 | `labelary_url` | `https://api.labelary.com` | Preview service; `null` disables it |
 | `encoding` | `utf-8` | Encoding of the data sent to the printers (pair it with `^CI28`) |
 | `read_timeout` | `2.5` | Seconds `/read` waits for the printer's response |
@@ -287,6 +306,7 @@ pipx run ruff format       # format the Python code (--check to only verify)
 - `tests/test_diagnose.py`: the diagnosis with a fake sysfs (driver, permissions, CUPS), a simulated network printer (with and without the service running) and an invalid configuration.
 - `tests/test_troubleshoot.py`: the checks of "Not printing?" and its fixes.
 - `tests/test_mcp.py`: the MCP server (protocol, tools, masking of the label text).
+- `tests/test_assistant.py`: the AI assistant against a fake service (limits, what is sent, errors, the key).
 - `tests/test_js.py`: runs the viewer's JavaScript unit tests (`tests/js`, `node --test`; skipped without `node`): HTML escaping, language detection and the completeness of every translation.
 - `tests/test_config.py`: `config.json` checks (wrong types, typos, invalid JSON) and that `config.example.json` stays valid.
 - `tests/test_devices.py`: USB discovery with a fake sysfs and the USB transport over a pty.
@@ -317,8 +337,9 @@ python3 tools/serve_test_page.py        # https://localhost:8443/browser.html, t
 | `config.py`, `settings.py` | `config.json` defaults and checks; the viewer's settings and website approval |
 | `control.py`, `tray.py` | `zebra-print-bridge-ctl` and start at login; the top-bar icon |
 | `diagnose.py`, `troubleshoot.py` | `zebra-print-bridge-ctl diagnose`; the checks of the viewer's "Not printing?" page |
-| `mcp_server.py` | `zebra-print-bridge-ctl mcp`, for AI assistants |
-| `static/` | The viewer, plain ES modules with no build step: `app.js` (printers, jobs, editor, preview), `settings.js`, `help.js` ("Not printing?"), `i18n.js`, `common.js` (fetch, toast, storage), `html.js` and `style.css` |
+| `mcp_server.py` | `zebra-print-bridge-ctl mcp`, for AI assistants; its tools are also the ones of `assistant.py` |
+| `assistant.py` | The viewer's AI assistant: prompt, limits and calls to the service |
+| `static/` | The viewer, plain ES modules with no build step: `app.js` (printers, jobs, editor, preview), `settings.js`, `help.js` ("Not printing?"), `assistant.js`, `i18n.js`, `common.js` (fetch, toast, storage), `html.js` and `style.css` |
 
 The viewer builds its markup with the `` html`...` `` template from `html.js`: every interpolated value is escaped unless it is itself an `html` fragment, so printer names, websites or ZPL cannot inject markup. Use `tHtml()` only for translations that contain tags.
 

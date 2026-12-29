@@ -108,9 +108,10 @@ class ToolError(Exception):
 
 
 class McpServer:
-    def __init__(self, control: Control, config_path: str = None, full_zpl: bool = False):
+    def __init__(self, control: Control, config_path: str = None, full_zpl: bool = False, config: dict = None):
         self.control = control
         self.config_path = config_path
+        self.config = config  # already loaded (the viewer's assistant); None: read config_path
         self.full_zpl = full_zpl
 
     # --- protocol -------------------------------------------------------------------
@@ -204,7 +205,7 @@ class McpServer:
         return {"checked": result["uid"], "checks": result["checks"], "printers": listed}
 
     def tool_diagnose(self):
-        return diagnose.format_text(diagnose.run(self.config_path, self.control.port))
+        return diagnose.format_text(diagnose.run(self.config_path, self.control.port, config=self.config))
 
     def tool_list_jobs(self, uid: str = "", limit: int = 20):
         jobs = [job for job in self.api("state")["jobs"] if not uid or job["uid"] == uid]

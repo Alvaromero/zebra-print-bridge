@@ -232,6 +232,7 @@ def _settings(server) -> dict:
             "denied": snapshot["origins"]["denied"],
             "pending": server.origins.pending(),
         },
+        "assistant": server.assistant.describe(),
         "service": {
             "version": __version__,
             "pid": os.getpid(),
@@ -348,6 +349,44 @@ def _report(h):
     """The `diagnose` report as text, to paste it somewhere. No label content."""
     report = diagnose.run(config=h.server.config, port=h.server.server_address[1])
     h.reply(200, diagnose.format_text(report), cors=False, headers=NO_STORE)
+
+
+# --- AI assistant ----------------------------------------------------------------------
+
+
+@get("/ui/api/assistant")
+def _assistant(h):
+    _send_json(h, h.server.assistant.view())
+
+
+@post("/ui/api/assistant/start")
+def _assistant_start(h, body):
+    h.server.assistant.start(
+        str_field(body, "uid", required=True), str_field(body, "problem"), str_field(body, "language")
+    )
+    _send_json(h, h.server.assistant.view())
+
+
+@post("/ui/api/assistant/answer")
+def _assistant_answer(h, body):
+    h.server.assistant.answer(str_field(body, "text", required=True))
+    _send_json(h, h.server.assistant.view())
+
+
+@post("/ui/api/assistant/stop")
+def _assistant_stop(h, body):
+    h.server.assistant.stop()
+    _send_json(h, h.server.assistant.view())
+
+
+@post("/ui/api/settings/assistant")
+def _set_assistant(h, body):
+    changes = {key: str_field(body, key) for key in ("api_key", "model") if key in body}
+    h.server.registry.settings.set_assistant(**changes)
+    _send_json(h, _settings(h.server))
+
+
+# --- virtual printers --------------------------------------------------------------------
 
 
 @post("/ui/api/virtual")

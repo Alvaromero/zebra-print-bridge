@@ -24,6 +24,9 @@ The bridge is a local HTTP service. What it is meant to guarantee:
   checked, against DNS rebinding) and sends no CORS headers, so websites cannot read the job history
   or change settings. Its API only accepts JSON bodies, which forces a CORS preflight.
 - The viewer escapes every value it renders (`static/html.js`).
+- The AI assistant has no tool to approve websites, change settings, run commands or send its own ZPL, acts a
+  limited number of times on the chosen printer, and never receives the text of the labels. Its API key is
+  stored with mode 0600 and is never sent to the browser.
 - The job history is written with mode 0600 (labels may contain names and addresses).
 
 Reports about any of these, or about the `sendUrl` download, the image/PDF conversion, the `.deb`

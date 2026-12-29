@@ -1,7 +1,7 @@
 // Settings view, website approval banner and the stop button.
 import { refresh, state } from './app.js';
 import { $, api, showControl, toast } from './common.js';
-import { runChecks } from './help.js';
+import { openHelp } from './help.js';
 import { html, setHtml } from './html.js';
 import { t, tHtml } from './i18n.js';
 
@@ -15,7 +15,7 @@ export function setView(next) {
   document.querySelectorAll('[data-view]').forEach((tab) => tab.classList.toggle('active', tab.dataset.view === view));
   for (const name of ['jobs', 'settings', 'help']) $(`#${name}-view`).hidden = view !== name;
   if (view === 'settings') loadSettings();
-  if (view === 'help') runChecks();
+  if (view === 'help') openHelp();
 }
 
 export async function loadSettings() {
@@ -146,6 +146,31 @@ function defaultPrinterCard(s) {
   </section>`;
 }
 
+function assistantCard(s) {
+  const a = s.assistant;
+  return a.enabled && html`<section class="card">
+    <h2>${t('settings.assistant')}</h2>
+    <div class="card-body">
+      <p class="muted">${t('settings.assistant_help', { host: a.host })}</p>
+      ${a.key && html`<div class="ok-text">✓ ${t(`settings.assistant_key_${a.key}`)}</div>`}
+      <form id="assistant-settings" class="inline-form">
+        <label class="field">${t('settings.assistant_key')} <input name="api_key" type="password" autocomplete="off" size="28" placeholder="${a.key ? '••••••••' : 'sk-or-…'}"></label>
+        <label class="field">${t('settings.assistant_model')} <input name="model" size="28" value="${a.model || ''}"></label>
+        <button class="primary" type="submit">${t('settings.assistant_save')}</button>
+        ${a.key === 'user' && html`<button type="button" class="danger" id="assistant-remove">${t('settings.assistant_remove')}</button>`}
+      </form>
+    </div>
+  </section>`;
+}
+
+async function saveAssistant(changes) {
+  try {
+    settingsData = await api('/ui/api/settings/assistant', changes);
+    toast(t('settings.assistant_saved'));
+    renderSettings();
+  } catch (err) { toast(err.message); }
+}
+
 function serviceCard(s) {
   const service = s.service;
   const uptime = Math.round((Date.now() / 1000 - service.started) / 60);
@@ -178,7 +203,7 @@ export function renderSettings() {
   if (!settingsData || !state) return;
   const s = settingsData;
   setHtml($('#settings-view'), html`<div class="settings">
-    ${originsCard(s)}${networkCard(s)}${defaultPrinterCard(s)}${serviceCard(s)}
+    ${originsCard(s)}${networkCard(s)}${defaultPrinterCard(s)}${assistantCard(s)}${serviceCard(s)}
   </div>`);
 }
 
@@ -272,9 +297,15 @@ export function setupSettings() {
       return addNetworkPrinter({ host: p.host, port: p.port, name: p.name });
     }
     if (e.target.id === 'network-discover') return discoverPrinters();
+    if (e.target.id === 'assistant-remove') return saveAssistant({ api_key: '' });
     if (e.target.id === 'stop-service') stopService();
   });
   root.addEventListener('submit', async (e) => {
+    if (e.target.id === 'assistant-settings') {
+      e.preventDefault();
+      const f = e.target.elements, key = f.api_key.value.trim();
+      return saveAssistant({ model: f.model.value.trim(), ...(key && { api_key: key }) });  // blank: keep the key
+    }
     if (e.target.id !== 'network-form') return;
     e.preventDefault();
     const f = e.target;

@@ -1,7 +1,7 @@
 // Zebra Print Bridge viewer: printers, jobs, job detail, ZPL editor and preview.
 // Plain ES modules, no build step. Markup goes through html`` (html.js), which escapes by default.
 import { $, api, debounce, showControl, store, toast } from './common.js';
-import { renderHelp, setupHelp } from './help.js';
+import { setupHelp, translateHelp } from './help.js';
 import { html, join, setHtml } from './html.js';
 import { applyStaticTranslations, currentLang, LANGUAGES, setLanguage, t, tHtml } from './i18n.js';
 import { loadSettings, onStateUpdate, renderOriginBanner, renderSettings, setupSettings, setView, view } from './settings.js';
@@ -594,7 +594,7 @@ function renderAll() {
   renderDetail();
   renderOriginBanner();
   if (view === 'settings') renderSettings();
-  if (view === 'help') renderHelp();
+  if (view === 'help') translateHelp();
 }
 
 function selectFromHash() {
