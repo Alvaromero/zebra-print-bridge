@@ -20,7 +20,7 @@ Hay dos paquetes. Los dos se generan en `dist/`, que no se sube a git:
 1. **Subir la versión.** Está en un solo sitio, `zebra_print_bridge/__init__.py`:
 
    ```python
-   __version__ = "0.5.1"
+   __version__ = "0.6.1"
    ```
 
    El `.deb` y el wheel la leen de ahí. Súbela siempre antes de repartir: `apt` no trata un paquete con la misma versión como una actualización.
@@ -39,7 +39,7 @@ Hay dos paquetes. Los dos se generan en `dist/`, que no se sube a git:
 
    ```bash
    git switch main && git pull
-   git tag v0.5.1 && git push origin v0.5.1
+   git tag v0.6.1 && git push origin v0.6.1
    ```
 
    El [workflow de release](../.github/workflows/release.yml) comprueba que la etiqueta coincide con `__version__`, ejecuta los tests, construye el `.deb` y el wheel en GitHub y los publica con `SHA256SUMS` y una atestación de procedencia firmada. Manda a tu equipo a la página de la release en vez de pasar archivos: así pueden comprobar que lo que instalan se construyó desde el código público (README, "Verifying a download"). Las secciones 3 y 4 de abajo son para construir en local.
