@@ -1,6 +1,7 @@
 // Zebra Print Bridge viewer: printers, jobs, job detail, ZPL editor and preview.
 // Plain ES modules, no build step. Markup goes through html`` (html.js), which escapes by default.
 import { $, api, debounce, showControl, store, toast } from './common.js';
+import { renderHelp, setupHelp } from './help.js';
 import { html, join, setHtml } from './html.js';
 import { applyStaticTranslations, currentLang, LANGUAGES, setLanguage, t, tHtml } from './i18n.js';
 import { loadSettings, onStateUpdate, renderOriginBanner, renderSettings, setupSettings, setView, view } from './settings.js';
@@ -593,6 +594,7 @@ function renderAll() {
   renderDetail();
   renderOriginBanner();
   if (view === 'settings') renderSettings();
+  if (view === 'help') renderHelp();
 }
 
 function selectFromHash() {
@@ -600,6 +602,7 @@ function selectFromHash() {
   if (job && +job[1] !== selectedId) selectJob(+job[1]);
   else if (location.hash === '#editor' && mode !== 'editor') openEditor();
   else if (location.hash === '#settings') setView('settings');
+  else if (location.hash === '#help') setView('help');
 }
 
 setHtml($('#lang'), options(Object.entries(LANGUAGES), currentLang));
@@ -620,6 +623,7 @@ $('#labelary').checked = store.get('labelary', false);
 $('#labelary').addEventListener('change', () => { store.set('labelary', $('#labelary').checked); renderDetail(); });
 window.addEventListener('hashchange', selectFromHash);
 setupSettings();
+setupHelp();
 
 renderAll();
 refresh(true).then(() => { renderDetail(); selectFromHash(); statusTick(); });

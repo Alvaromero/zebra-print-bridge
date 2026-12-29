@@ -9,6 +9,7 @@ What is planned next. Done items move to [CHANGELOG.md](CHANGELOG.md).
 ## Next
 
 - [ ] **`libusb` backend.** Plan B for models whose status cannot be read through `usblp`: talk to the bulk endpoints directly (detaching `usblp` for that device). `zebra-print-bridge-ctl diagnose` shows whether a printer needs it.
+- [ ] **Troubleshooting with real printers.** Review the advice of "Not printing?" with the cases that come up, and then decide whether an assistant inside the viewer (any OpenAI-compatible service, a local model included) adds enough.
 - [ ] **Offline preview.** A local ZPL renderer, even a basic one, so previews do not send data to a third party.
 
 ## Later
