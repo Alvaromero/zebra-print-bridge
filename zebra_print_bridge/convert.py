@@ -14,6 +14,8 @@ import tempfile
 import zlib
 from pathlib import Path
 
+from .distro import install_command
+
 try:  # optional: more formats and faster
     from PIL import Image as _PIL
 except ImportError:  # pragma: no cover - depends on the machine
@@ -104,7 +106,7 @@ def decode(data: bytes, fmt: str, dpi: int = 203) -> list:
     if fmt == "bmp":
         return [decode_bmp(data)]
     if fmt in PILLOW_FORMATS:
-        raise ConversionError(f"Converting {fmt} needs Pillow (sudo apt install python3-pil)")
+        raise ConversionError(f"Converting {fmt} needs Pillow ({install_command('pillow')})")
     raise ConversionError(f"Unsupported format: {fmt or 'unknown'}")
 
 
@@ -146,7 +148,7 @@ def decode_png(data: bytes) -> Bitmap:
         raise ConversionError("PNG without IHDR")
     width, height, depth, color, _comp, _filter, interlace = header
     if interlace:
-        raise ConversionError("Interlaced PNG needs Pillow (sudo apt install python3-pil)")
+        raise ConversionError(f"Interlaced PNG needs Pillow ({install_command('pillow')})")
     channels = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}.get(color)
     if channels is None or depth not in (1, 2, 4, 8, 16):
         raise ConversionError(f"Unsupported PNG (color type {color}, depth {depth})")
@@ -289,7 +291,7 @@ def decode_bmp(data: bytes) -> Bitmap:
 
 def _decode_pdf(data: bytes, dpi: int) -> list:
     if not pdf_available():
-        raise ConversionError("Converting PDF needs pdftoppm (sudo apt install poppler-utils)")
+        raise ConversionError(f"Converting PDF needs pdftoppm ({install_command('pdftoppm')})")
     with tempfile.TemporaryDirectory() as tmp:
         source = Path(tmp) / "in.pdf"
         source.write_bytes(data)

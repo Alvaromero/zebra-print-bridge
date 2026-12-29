@@ -11,30 +11,9 @@ NAME=zebra-print-bridge
 BUILD="$(mktemp -d)"
 trap 'rm -rf "$BUILD"' EXIT
 PKG="$BUILD/${NAME}_${VERSION}_all"
-OPT="$PKG/opt/$NAME"
 
-install -d "$OPT/zebra_print_bridge/static" "$PKG/usr/bin" "$PKG/DEBIAN"
-install -m 644 "$SRC"/zebra_print_bridge/*.py "$OPT/zebra_print_bridge/"
-install -m 644 "$SRC"/zebra_print_bridge/static/* "$OPT/zebra_print_bridge/static/"
-install -m 644 "$SRC/README.md" "$SRC/ROADMAP.md" "$SRC/config.example.json" "$OPT/"
-
-for cmd in zebra-print-bridge:zebra_print_bridge zebra-print-bridge-ctl:zebra_print_bridge.control \
-           zebra-print-bridge-tray:zebra_print_bridge.tray; do
-  cat >"$PKG/usr/bin/${cmd%%:*}" <<EOF
-#!/bin/sh
-PYTHONPATH=/opt/$NAME exec /usr/bin/python3 -m ${cmd#*:} "\$@"
-EOF
-  chmod 755 "$PKG/usr/bin/${cmd%%:*}"
-done
-
-install -D -m 644 "$SRC/packaging/zebra-print-bridge.service" "$PKG/usr/lib/systemd/user/zebra-print-bridge.service"
-install -D -m 644 "$SRC/packaging/70-zebra-print-bridge.rules" "$PKG/usr/lib/udev/rules.d/70-zebra-print-bridge.rules"
-install -d "$PKG/usr/lib/modules-load.d"
-echo usblp >"$PKG/usr/lib/modules-load.d/zebra-print-bridge.conf"
-chmod 644 "$PKG/usr/lib/modules-load.d/zebra-print-bridge.conf"
-install -D -m 644 "$SRC/packaging/zebra-print-bridge.desktop" "$PKG/usr/share/applications/zebra-print-bridge.desktop"
-install -D -m 644 "$SRC/packaging/zebra-print-bridge-tray.desktop" "$PKG/etc/xdg/autostart/zebra-print-bridge-tray.desktop"
-install -D -m 644 "$SRC/zebra_print_bridge/static/icon.svg" "$PKG/usr/share/icons/hicolor/scalable/apps/zebra-print-bridge.svg"
+install -d "$PKG/DEBIAN"
+"$SRC/tools/stage.sh" "$PKG"  # the program's files, shared with the pacman package
 install -d "$PKG/usr/share/doc/$NAME"
 gzip -9n <"$SRC/README.md" >"$PKG/usr/share/doc/$NAME/README.md.gz"
 chmod 644 "$PKG/usr/share/doc/$NAME/README.md.gz"

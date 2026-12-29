@@ -20,7 +20,7 @@ There are two packages. Both are written to `dist/`, which is not committed:
 1. **Bump the version.** It lives in one place, `zebra_print_bridge/__init__.py`:
 
    ```python
-   __version__ = "0.6.1"
+   __version__ = "0.7.1"
    ```
 
    The `.deb` and the wheel read it from there. Always bump it before distributing: `apt` does not treat a package with the same version as an upgrade.
@@ -39,7 +39,7 @@ There are two packages. Both are written to `dist/`, which is not committed:
 
    ```bash
    git switch main && git pull
-   git tag v0.6.1 && git push origin v0.6.1
+   git tag v0.7.1 && git push origin v0.7.1
    ```
 
    The [Release workflow](../.github/workflows/release.yml) checks that the tag matches `__version__`, runs the tests, builds the `.deb` and the wheel on GitHub, and publishes them with `SHA256SUMS` and a signed build provenance attestation. Point your team to the release page instead of sending files: they can check that what they install was built from the public code (README, "Verifying a download"). Sections 3 and 4 below are for building locally.
@@ -78,6 +78,15 @@ What the maintainer scripts do:
 - **Over an `install.sh` installation:** treated as an upgrade (the choice is kept), and it prints the `install.sh` files left behind with the `sudo rm` command to remove them.
 - **From a version before 0.3.0:** removes the old "every user" activation (`systemctl --global`) and keeps starting at login for the users logged in.
 - **Removal:** stops and disables the service of the users logged in.
+
+### The pacman package (Manjaro, Arch)
+
+```bash
+tools/build_arch.sh                     # -> dist/zebra-print-bridge-<version>-1-any.pkg.tar.zst
+tools/check_arch_package.sh dist/zebra-print-bridge-<version>-1-any.pkg.tar.zst manjarolinux/base
+```
+
+It needs `makepkg`, or Docker on any other distribution. The second command installs it in a throwaway container, prints on a virtual printer and removes it (USB, the top-bar icon and starting at login need a real desktop). Both packages take their files from `tools/stage.sh`: a new file goes there.
 
 ## 4. Build the wheel (optional)
 

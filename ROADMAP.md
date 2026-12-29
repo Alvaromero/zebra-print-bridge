@@ -20,4 +20,5 @@ What is planned next. Done items move to [CHANGELOG.md](CHANGELOG.md).
 - [ ] Bluetooth printers (mobile ZQ series over RFCOMM) and other printer languages (CPCL, EPL).
 - [ ] Single-file `.pyz` (needs `importlib.resources` for the viewer's static files) an apt repository for automatic upgrades, and a release workflow that attaches the `.deb` and the wheel to each GitHub release.
 - [ ] More viewer languages, contributed by the community (see "Adding a viewer language" in the README). Now: English, Spanish, Brazilian Portuguese, French and German.
+- [ ] `zebra-print-bridge` in the AUR, once somebody has used the pacman package on a real Manjaro with a printer.
 - [ ] Compatibility table of printer models tested by users.

@@ -36,3 +36,12 @@ jobs:
       - run: python -m pip install Pillow
       # Zebra's BrowserPrint library is not in the repository: the end-to-end test is skipped.
       - run: python -m unittest -v
+
+  arch:
+    name: pacman package
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - run: tools/build_arch.sh
+      - run: tools/check_arch_package.sh dist/*.pkg.tar.zst archlinux:base
+      - run: tools/check_arch_package.sh dist/*.pkg.tar.zst manjarolinux/base

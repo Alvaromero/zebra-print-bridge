@@ -1,6 +1,6 @@
 # Zebra Print Bridge
 
-A replacement for **Zebra Browser Print** on Ubuntu (22.04 or newer), aimed at **development**. It is a local service that speaks the same HTTP protocol on `http://127.0.0.1:9100/`, so web apps built on it print **without frontend changes**, using the official, unmodified `BrowserPrint-3.1.250.min.js` library.
+A replacement for **Zebra Browser Print** on Ubuntu (22.04 or newer), Manjaro and Arch Linux, aimed at **development**. It is a local service that speaks the same HTTP protocol on `http://127.0.0.1:9100/`, so web apps built on it print **without frontend changes**, using the official, unmodified `BrowserPrint-3.1.250.min.js` library.
 
 > **Not affiliated with Zebra Technologies.** This is an independent project. "Zebra", "Browser Print" and "ZPL" are trademarks of Zebra Technologies Corporation, used here only to say what the project is compatible with. It does not include any Zebra software.
 
@@ -13,17 +13,18 @@ A replacement for **Zebra Browser Print** on Ubuntu (22.04 or newer), aimed at *
 
 ## Install
 
-Download the `.deb` from the [latest release](https://github.com/Alvaromero/zebra-print-bridge/releases/latest) and install it with `sudo apt install ./zebra-print-bridge_<version>_all.deb`. Releases are built by GitHub Actions from the tagged code ([`release.yml`](.github/workflows/release.yml)), not on anyone's machine; see [Verifying a download](#verifying-a-download) and [What the package changes on your system](#what-the-package-changes-on-your-system).
+Download the `.deb` from the [latest release](https://github.com/Alvaromero/zebra-print-bridge/releases/latest) and install it with `sudo apt install ./zebra-print-bridge_<version>_all.deb`. On **Manjaro and Arch Linux**, download the `.pkg.tar.zst` and install it with `sudo pacman -U ./zebra-print-bridge-<version>-1-any.pkg.tar.zst` (the optional packages it lists add the top-bar icon, notifications, more image formats and PDF). Releases are built by GitHub Actions from the tagged code ([`release.yml`](.github/workflows/release.yml)), not on anyone's machine; see [Verifying a download](#verifying-a-download) and [What the package changes on your system](#what-the-package-changes-on-your-system).
 
-Three ways, from most to least complete:
+Four ways, from most to least complete:
 
 | | Command | What you get |
 |---|---|---|
 | **`.deb` package** (recommended for the team) | `sudo apt install ./zebra-print-bridge_<version>_all.deb` | Everything below, upgrades with the next `.deb`, removal with `sudo apt remove zebra-print-bridge` |
+| **pacman package** (Manjaro, Arch) | `sudo pacman -U ./zebra-print-bridge-<version>-1-any.pkg.tar.zst` | The same; removal with `sudo pacman -R zebra-print-bridge` |
 | **From source** | `./install.sh` (as your user) | The same, installed by a script |
 | **Wheel** (`pipx`) | `pipx install zebra_print_bridge-<version>-py3-none-any.whl` | Only the commands, for development: no udev rule, no service, no menu entry |
 
-Build the packages with `tools/build_deb.sh` and `python3 tools/build_wheel.py` (output in `dist/`; no pip, `build` or root needed). The `.deb` recommends the optional dependencies (AppIndicator, Pillow, poppler-utils, libnotify-bin), so `apt` installs them too. Do not mix the `.deb` with `install.sh`: run `./uninstall.sh` before installing the `.deb`, never after (both scripts refuse to run while the `.deb` is installed). Step by step, with troubleshooting: [docs/BUILDING.md](docs/BUILDING.md) ([español](docs/BUILDING.es.md)).
+Build the packages with `tools/build_deb.sh`, `tools/build_arch.sh` (with `makepkg`, or Docker anywhere else) and `python3 tools/build_wheel.py` (output in `dist/`; no pip, `build` or root needed). The `.deb` recommends the optional dependencies (AppIndicator, Pillow, poppler-utils, libnotify-bin), so `apt` installs them too. Do not mix the `.deb` with `install.sh`: run `./uninstall.sh` before installing the `.deb`, never after (both scripts refuse to run while the `.deb` is installed). Step by step, with troubleshooting: [docs/BUILDING.md](docs/BUILDING.md) ([español](docs/BUILDING.es.md)).
 
 The `.deb` and `install.sh`:
 
@@ -54,6 +55,7 @@ gh attestation verify zebra-print-bridge_<version>_all.deb --repo Alvaromero/zeb
 To look inside the package before installing it:
 
 ```bash
+tar --zstd -tf zebra-print-bridge-<version>-1-any.pkg.tar.zst  # the pacman one: every file; .INSTALL has its script
 dpkg-deb -c zebra-print-bridge_<version>_all.deb              # every file it installs
 dpkg-deb -e zebra-print-bridge_<version>_all.deb control/     # its maintainer scripts, to read them
 ```
@@ -62,7 +64,7 @@ You can also build it yourself from the tag with `tools/build_deb.sh`.
 
 ### What the package changes on your system
 
-Files (`dpkg -L zebra-print-bridge` lists them once installed):
+Files (`dpkg -L zebra-print-bridge`, or `pacman -Ql zebra-print-bridge`, lists them once installed):
 
 - `/opt/zebra-print-bridge/`: the program (Python, readable) and its documentation.
 - `/usr/bin/zebra-print-bridge`, `zebra-print-bridge-ctl`, `zebra-print-bridge-tray`: small launchers.

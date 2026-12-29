@@ -1,6 +1,6 @@
 name: Release
 
-# Pushing a tag like v0.4.0 builds the .deb and the wheel from that tag, here on GitHub, and
+# Pushing a tag like v0.4.0 builds the .deb, the pacman package and the wheel from that tag, here on GitHub, and
 # publishes them as a GitHub release with SHA256SUMS and a signed build provenance attestation,
 # so anyone can check that a package was built from this repository's code.
 on:
@@ -39,13 +39,16 @@ jobs:
       - name: Build the packages
         run: |
           tools/build_deb.sh
+          tools/build_arch.sh
+          tools/check_arch_package.sh dist/*.pkg.tar.zst manjarolinux/base
           python tools/build_wheel.py
-          cd dist && sha256sum -- *.deb *.whl > SHA256SUMS && cat SHA256SUMS
+          cd dist && sha256sum -- *.deb *.pkg.tar.zst *.whl > SHA256SUMS && cat SHA256SUMS
 
       - uses: actions/attest-build-provenance@v4
         with:
           subject-path: |
             dist/*.deb
+            dist/*.pkg.tar.zst
             dist/*.whl
 
       - name: Publish the release
@@ -62,5 +65,5 @@ jobs:
           print("**Verify a download:** `sha256sum -c SHA256SUMS --ignore-missing`, and that it was built here:")
           print(f"`gh attestation verify <file> --repo {os.environ['GITHUB_REPOSITORY']}`.")
           EOF
-          gh release create "$GITHUB_REF_NAME" dist/*.deb dist/*.whl dist/SHA256SUMS \
+          gh release create "$GITHUB_REF_NAME" dist/*.deb dist/*.pkg.tar.zst dist/*.whl dist/SHA256SUMS \
             --title "Zebra Print Bridge $VERSION" --notes-file notes.md --verify-tag

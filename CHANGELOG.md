@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.0
+
+- **Manjaro and Arch Linux:** every release now has a `pacman` package, with the same files as the `.deb`.
+- Messages that suggest an optional package name it for the distribution in use.
+
 ## 0.6.0
 
 - **AI assistant** in "Not printing?" (optional, with your own OpenRouter key or any OpenAI-compatible service,
