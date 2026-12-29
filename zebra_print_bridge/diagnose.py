@@ -25,13 +25,15 @@ from .config import ConfigError, load_config
 from .control import Control, autostart_state
 from .devices import ZEBRA_VENDOR_ID, Registry
 from .printer_status import StatusMonitor
-from .settings import SettingsStore
+from .settings import SettingsStore, network_uid
 
 UDEV_RULES = (
     Path("/usr/lib/udev/rules.d/70-zebra-print-bridge.rules"),
     Path("/etc/udev/rules.d/70-zebra-print-bridge.rules"),
 )
 PRINTER_CLASS = "07"
+ZEBRA_DRIVER = "usblp"
+REPORT_JOBS = 10
 OK, WARN, FAIL, INFO = "ok", "warning", "error", "info"
 
 
@@ -198,12 +200,56 @@ def query_printers(config: dict, control: Control, running: bool) -> list:
 # --- report ------------------------------------------------------------------------------
 
 
-def run(config_path: str = None, port: int = None, query: bool = True, sysfs: str = "/sys", dev: str = "/dev") -> dict:
+def network_checks(config: dict, printers: list, running: bool) -> list:
+    """Whether each network printer accepts connections.
+
+    Many Zebras take a single connection on port 9100, and the service keeps it open for a few
+    seconds after a query: a second one from here would be refused by a printer that works. So
+    when the service has just asked the printer, its answer is the check.
+    """
+    asked = {p["uid"]: p["status"] for p in printers} if running else {}
+    checks = []
+    for printer in [*config["network_printers"], *SettingsStore(config.get("settings_file")).network_printers()]:
+        host, port = printer["host"], int(printer.get("port", 9100))
+        uid = network_uid(printer)
+        uid = (config["overrides"].get(uid) or {}).get("uid", uid)
+        state = asked.get(uid, {}).get("state")
+        if state is None:
+            result = tcp_check(host, port, config["connect_timeout"])
+        elif state == "offline":
+            result = {"ok": False, "error": asked[uid].get("error", "offline")}
+        else:
+            result = {"ok": True}
+        checks.append({"host": host, "port": port, **result})
+    return checks
+
+
+def recent_jobs(control: Control) -> list:
+    """The latest jobs without their content: labels may carry personal data."""
+    jobs = (control.state(timeout=5) or {}).get("jobs", [])[-REPORT_JOBS:]
+    return [
+        {
+            **{key: job[key] for key in ("id", "time", "printer", "kind", "bytes", "error")},
+            "warnings": [warning["code"] for warning in job["warnings"]],
+        }
+        for job in jobs
+    ]
+
+
+def run(
+    config_path: str = None,
+    port: int = None,
+    query: bool = True,
+    sysfs: str = "/sys",
+    dev: str = "/dev",
+    config: dict = None,
+) -> dict:
+    """The whole report. `config`: an already loaded configuration (the service passes its own)."""
     report = {"time": time.strftime("%Y-%m-%d %H:%M:%S %z"), "system": system_info(), "findings": []}
     findings = report["findings"]
 
     try:
-        config = load_config(config_path)
+        config = config or load_config(config_path)
         report["config"] = {
             "file": config["_config_file"],
             "exists": Path(config["_config_file"]).exists(),
@@ -243,16 +289,16 @@ def run(config_path: str = None, port: int = None, query: bool = True, sysfs: st
     }
     findings += _usb_findings(report["usb"], config)
 
-    settings = SettingsStore(config.get("settings_file"))
-    network = [*config["network_printers"], *settings.network_printers()]
-    report["network"] = [
-        dict(
-            host=p["host"],
-            port=int(p.get("port", 9100)),
-            **tcp_check(p["host"], int(p.get("port", 9100)), config["connect_timeout"]),
-        )
-        for p in network
-    ]
+    if query:
+        try:
+            report["printers"] = query_printers(config, control, running)
+        except Exception as exc:  # reported: the rest of the report is still useful
+            report["printers"] = []
+            findings.append((FAIL, f"Could not query the printers: {exc}"))
+    if running:
+        report["jobs"] = recent_jobs(control)
+
+    report["network"] = network_checks(config, report.get("printers", []), running)
     for printer in report["network"]:
         if not printer["ok"]:
             findings.append(
@@ -264,14 +310,8 @@ def run(config_path: str = None, port: int = None, query: bool = True, sysfs: st
                 )
             )
 
-    if query:
-        try:
-            report["printers"] = query_printers(config, control, running)
-        except Exception as exc:  # reported: the rest of the report is still useful
-            report["printers"] = []
-            findings.append((FAIL, f"Could not query the printers: {exc}"))
-        findings += _printer_findings(report["printers"])
-    if not usb and not network and not any(not p["virtual"] for p in report.get("printers", [])):
+    findings += _printer_findings(report.get("printers", []))
+    if not usb and not report["network"] and not any(not p["virtual"] for p in report.get("printers", [])):
         findings.append((INFO, "No real printer found: connect a Zebra by USB or add a network printer."))
     report["findings"] = [{"level": level, "message": message} for level, message in findings]
     return report
@@ -284,7 +324,7 @@ def _usb_findings(usb: dict, config: dict) -> list:
     for device in usb["devices"]:
         name = device["product"] or f"Zebra {device['product_id']}"
         printer_ifaces = [i for i in device["interfaces"] if i["class"] == PRINTER_CLASS]
-        bound = [i for i in printer_ifaces if i["driver"] == "usblp"]
+        bound = [i for i in printer_ifaces if i["driver"] == ZEBRA_DRIVER]
         if not bound:
             drivers = sorted({i["driver"] or "none" for i in printer_ifaces}) or ["no printer interface"]
             hint = (
@@ -379,6 +419,11 @@ def _labels(keys, table) -> str:
     return ", ".join(table[k][0] if k in table else k for k in keys or [])
 
 
+def flag_labels(keys) -> str:
+    """Names of ~HQES flags, errors or warnings."""
+    return _labels(keys, {**zpl.ERROR_FLAGS, **zpl.WARNING_FLAGS})
+
+
 def format_text(report: dict) -> str:
     system, service, usb = report["system"], report["service"], report["usb"]
     lines = [
@@ -429,7 +474,13 @@ def format_text(report: dict) -> str:
         for printer in report["network"]:
             lines.append(
                 f"  {printer['host']}:{printer['port']} "
-                + (f"connects in {printer['ms']} ms" if printer["ok"] else f"FAILS: {printer['error']}")
+                + (
+                    f"connects in {printer['ms']} ms"
+                    if "ms" in printer
+                    else "answers through the service"
+                    if printer["ok"]
+                    else f"FAILS: {printer['error']}"
+                )
             )
 
     if "printers" in report:
@@ -460,6 +511,16 @@ def format_text(report: dict) -> str:
                     if printer["details"].get("supported") is False
                     else "—"
                 )
+            )
+
+    if report.get("jobs"):
+        lines += ["", "Latest jobs (without their content):"]
+        for job in report["jobs"]:
+            when = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(job["time"]))
+            lines.append(
+                f"  #{job['id']} {when} {job['printer']}: {job['kind']}, {job['bytes']} bytes"
+                + (f"; ERROR: {job['error']}" if job["error"] else "")
+                + (f"; {', '.join(job['warnings'])}" if job["warnings"] else "")
             )
 
     lines += ["", "Findings:"]

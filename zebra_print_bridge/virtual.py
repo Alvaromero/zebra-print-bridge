@@ -110,6 +110,11 @@ class VirtualTransport(Transport):
             raise OSError("virtual printer was removed")
         self.pending = bytearray()  # like drain() on the real transports
         upper = data.upper()
+        # Like a real printer: ~PS leaves pause mode, ~JC calibrates.
+        if b"~PS" in upper and "paused" in printer["errors"]:
+            printer = self.store.update(self.uid, errors=[e for e in printer["errors"] if e != "paused"])
+        if b"~JC" in upper and "need_calibrate" in printer["warnings"]:
+            printer = self.store.update(self.uid, warnings=[w for w in printer["warnings"] if w != "need_calibrate"])
         if b"~HI" in upper:
             dpmm = {152: 6, 203: 8, 300: 12, 600: 24}[printer["dpi"]]
             self.pending += f"\x02{printer['name']},V-virtual,{dpmm},8192KB\x03\r\n".encode()

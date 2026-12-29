@@ -165,6 +165,54 @@ def classify(text: str) -> str:
     return "command"
 
 
+# --- redaction --------------------------------------------------------------------
+
+COMMAND_RE = re.compile(r"([\^~])([A-Za-z][A-Za-z0-9@])([^\^~]*)")
+# Commands that only describe the layout: their parameters say nothing about the label's content.
+# Anything else (field data, comments, images, network keys, passwords...) is hidden.
+LAYOUT_RE = re.compile(
+    r"A[A-Z0-9@]|B[0-9A-FI-MO-UXYZ]|CF|CI|CW|FB|TB|FO|FT|FR|FH|FN|FW|FP|FM|GB|GC|GD|GE|GS|LH|LL|LR|LS|LT"
+    r"|MC|MD|MM|MN|MT|MU|PF|PH|PM|PO|PQ|PR|PW|SD|JM|JS|XG|XF|IM"
+)
+LAYOUT_PARAMS_RE = re.compile(r"[A-Za-z0-9,.:+\-_\\]{0,60}")
+
+
+def _hidden(text: str) -> str:
+    return f"<{len(text.strip())} chars>" if text.strip() else ""
+
+
+def _masked(text: str) -> str:
+    """Same shape without the content: "Ana Díaz 12" -> "Xxx X¤xx 00"."""
+    masked = (
+        "¤" if ord(c) > 127 else "0" if c.isdigit() else "X" if c.isupper() else "x" if c.isalpha() else c for c in text
+    )
+    return "".join(masked)
+
+
+def redact(text: str) -> str:
+    """The ZPL without what the label says, for whoever only needs to see how it is built.
+
+    An allow list, so an unknown command hides its parameters. ZPL that changes its own prefixes
+    (^CC, ^CT, ^CD) cannot be told apart reliably: nothing of it is shown.
+    """
+    if re.search(r"[\^~]C[CDT]", text, re.I):
+        return f"<{len(text)} chars: this ZPL changes its command prefixes>"
+    out, position = [], 0
+    for match in COMMAND_RE.finditer(text):
+        out.append(_hidden(text[position : match.start()]))
+        position = match.end()
+        prefix, code, params = match.group(1), match.group(2).upper(), match.group(3)
+        if prefix == "^" and code in ("FD", "FV"):
+            shown = _masked(params.rstrip("\r\n"))
+        elif prefix == "^" and LAYOUT_RE.fullmatch(code) and LAYOUT_PARAMS_RE.fullmatch(params.strip()):
+            shown = params.strip()
+        else:
+            shown = _hidden(params)
+        out.append(prefix + code + shown + ("\n" if "\n" in params else ""))
+    out.append(_hidden(text[position:]))
+    return "".join(out)
+
+
 # --- printer responses ------------------------------------------------------------
 
 HQES_LINE_RE = re.compile(r"(ERRORS|WARNINGS):\s*(\d)\s+([0-9A-Fa-f]{8})\s+([0-9A-Fa-f]{8})")

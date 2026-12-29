@@ -15,7 +15,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import __version__, control, discovery, labelary, zpl
+from . import __version__, control, diagnose, discovery, labelary, troubleshoot, zpl
 from .devices import PrinterNotFound
 from .settings import SettingsError, network_uid
 from .transports import NetworkTransport
@@ -323,6 +323,31 @@ def _test_label(h, body):
     label = zpl.test_label(channel.info.name, uid, server.dpi(uid), time.strftime("%Y-%m-%d %H:%M:%S %z"))
     job = h.write_to_printer(uid, label, from_web=False)
     _send_json(h, {"ok": True, "job_id": job["id"]})
+
+
+@post("/ui/api/printers/command")
+def _printer_command(h, body):
+    """Send one of troubleshoot.COMMANDS (calibrate feeds a few labels)."""
+    command = troubleshoot.COMMANDS.get(str_field(body, "command"))
+    if command is None:
+        raise HttpError(400, f"command must be one of {', '.join(troubleshoot.COMMANDS)}")
+    job = h.write_to_printer(str_field(body, "uid", required=True), command, from_web=False)
+    _send_json(h, {"ok": True, "job_id": job["id"]})
+
+
+# --- "Not printing?" -----------------------------------------------------------------
+
+
+@post("/ui/api/troubleshoot")
+def _troubleshoot(h, body):
+    _send_json(h, troubleshoot.run(h.server, str_field(body, "uid")))
+
+
+@get("/ui/api/report")
+def _report(h):
+    """The `diagnose` report as text, to paste it somewhere. No label content."""
+    report = diagnose.run(config=h.server.config, port=h.server.server_address[1])
+    h.reply(200, diagnose.format_text(report), cors=False, headers=NO_STORE)
 
 
 @post("/ui/api/virtual")

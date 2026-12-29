@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- **"Not printing?" page** in the viewer: automatic checks of a printer with buttons to fix what can be fixed
+  from there, a test label with advice depending on what came out, and a report to copy.
+- **`zebra-print-bridge-ctl mcp`:** MCP server so an AI assistant can diagnose a printer. Optional; the text of
+  the labels is masked.
+- `diagnose` lists the latest jobs (without their content), and no longer reports a working network printer as
+  unreachable when the service holds its only connection.
+- Virtual printers leave pause mode with `~PS` and stop asking for calibration with `~JC`.
+
 ## 0.4.0 — first public release
 
 - **Browser Print protocol:** `/default`, `/available`, `/config`, `/write` (`send`, `sendFile`, `sendUrl`),

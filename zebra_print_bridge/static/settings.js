@@ -1,10 +1,11 @@
 // Settings view, website approval banner and the stop button.
 import { refresh, state } from './app.js';
 import { $, api, showControl, toast } from './common.js';
+import { runChecks } from './help.js';
 import { html, setHtml } from './html.js';
 import { t, tHtml } from './i18n.js';
 
-export let view = 'jobs';   // 'jobs' | 'settings'
+export let view = 'jobs';   // 'jobs' | 'settings' | 'help'
 let settingsData = null;
 let networkTest = null;     // {key, result} of the last connection test
 let discovered = null;      // null: not searched; 'searching'; or the /discover response
@@ -12,9 +13,9 @@ let discovered = null;      // null: not searched; 'searching'; or the /discover
 export function setView(next) {
   view = next;
   document.querySelectorAll('[data-view]').forEach((tab) => tab.classList.toggle('active', tab.dataset.view === view));
-  $('#jobs-view').hidden = view !== 'jobs';
-  $('#settings-view').hidden = view !== 'settings';
+  for (const name of ['jobs', 'settings', 'help']) $(`#${name}-view`).hidden = view !== name;
   if (view === 'settings') loadSettings();
+  if (view === 'help') runChecks();
 }
 
 export async function loadSettings() {

@@ -1,5 +1,5 @@
 """Start, stop and open the service from the desktop: `zebra-print-bridge-ctl open|start|stop|status|autostart`
-(and `diagnose`, see diagnose.py).
+(and `diagnose` and `mcp`, see diagnose.py and mcp_server.py).
 
 Used by the application menu entries and by the top-bar icon. When the systemd user service
 is installed it goes through systemctl; otherwise (development) it starts the bridge as a
@@ -224,7 +224,7 @@ def notify(title: str, body: str = ""):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="zebra-print-bridge-ctl", description=__doc__.splitlines()[0])
-    parser.add_argument("action", choices=["open", "start", "stop", "status", "autostart", "diagnose"])
+    parser.add_argument("action", choices=["open", "start", "stop", "status", "autostart", "diagnose", "mcp"])
     parser.add_argument(
         "value",
         nargs="?",
@@ -236,7 +236,14 @@ def main(argv=None):
     parser.add_argument("--notify", action="store_true", help="report errors with a desktop notification")
     parser.add_argument("--json", action="store_true", help="for diagnose: print the report as JSON")
     parser.add_argument("--no-query", action="store_true", help="for diagnose: do not query the printers")
+    parser.add_argument(
+        "--full-zpl", action="store_true", help="for mcp: let the assistant read the text of the labels"
+    )
     args = parser.parse_args(argv)
+    if args.action == "mcp":
+        from . import mcp_server
+
+        return mcp_server.main(args.config, args.port, full_zpl=args.full_zpl)
     if args.action == "diagnose":  # works even with an invalid config.json: it reports it
         from . import diagnose
 

@@ -119,7 +119,7 @@ Websites matching `allowed_origins` in `config.json` are pre-approved (by defaul
 
 ## Viewer
 
-Open `http://127.0.0.1:9100/ui` (`/` redirects there). It has two tabs, **Jobs** and **Settings** (`#settings` in the URL). The language (English, Spanish, Brazilian Portuguese, French or German) follows the browser and can be changed at the top, as can the units (in, cm, mm). Any Portuguese browser locale gets Brazilian Portuguese; an unsupported one gets English. The top-bar icon uses the same languages, chosen from the session locale.
+Open `http://127.0.0.1:9100/ui` (`/` redirects there). It has three tabs, **Jobs**, **Settings** (`#settings` in the URL) and **Not printing?** (`#help`). The language (English, Spanish, Brazilian Portuguese, French or German) follows the browser and can be changed at the top, as can the units (in, cm, mm). Any Portuguese browser locale gets Brazilian Portuguese; an unsupported one gets English. The top-bar icon uses the same languages, chosen from the session locale.
 
 ### Printers and virtual printers
 
@@ -158,6 +158,16 @@ Every job (and the editor while you type) is checked for the problems that make 
 
 The viewer only answers on `127.0.0.1`/`localhost` and rejects other origins: the web app and any other site can print, but cannot read the job history or change printers.
 
+### Not printing?
+
+A page for whoever is in front of the printer, without technical terms:
+
+- **Automatic checks** of the chosen printer: USB driver and permissions, network, the errors it reports (out of labels, lid open, paused...), websites waiting for approval, and whether labels reach that printer or another one. What can be fixed from there has a button: allow the website, resume, calibrate.
+- **Test label**, and what to do depending on what came out: nothing, blank, cut, strange symbols, or fine (then the problem is in the web app).
+- **Copy report:** the `diagnose` report plus the latest jobs without their content, to send to whoever helps.
+
+The texts are in `static/i18n.js` (`help.*`); the checks in `troubleshoot.py`.
+
 ### Settings page
 
 - **Authorized websites:** see above.
@@ -165,6 +175,19 @@ The viewer only answers on `127.0.0.1`/`localhost` and rejects other origins: th
 - **Search the network:** finds printers that announce their raw port with mDNS (`_pdl-datastream._tcp`, which Zebra Link-OS models do) and adds them with one click. Nothing is sent to the printers; results that do not look like a Zebra are marked, because another brand prints ZPL as text. mDNS does not cross VLANs or VPNs: add those printers by IP. Zebra's own UDP discovery (port 4201) is not supported.
 - **Default printer:** the one the web app gets from `getDefaultDevice`; "Automatic" uses `default_printer` from `config.json` or the first printer detected.
 - **Service:** version, address, uptime, the files in use and the **Stop service** button.
+
+## AI assistants (MCP)
+
+`zebra-print-bridge-ctl mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server: an assistant such as Claude Code can check a printer, read the jobs, print a test label and explain what is wrong. For example, in Claude Code:
+
+```bash
+claude mcp add zebra-print-bridge -- zebra-print-bridge-ctl mcp
+```
+
+It is optional and off until you add it to an assistant; the bridge never calls an AI service on its own and needs no API key. What the assistant reads does go to that assistant's provider, so:
+
+- **The text of the labels is masked** (`Jane Roe 42` → `Xxxx Xxx 00`), and images are left out. `--full-zpl` turns the masking off: do not use it with real customer data. Printer names, serial numbers, network addresses, website addresses and your user name are not masked.
+- **It can only act in three ways:** print a test label, calibrate and resume. They are marked as actions, so the assistant's client can ask you first. It cannot approve websites, change settings or send its own ZPL.
 
 ## Configuration
 
@@ -260,6 +283,8 @@ pipx run ruff format       # format the Python code (--check to only verify)
 - `tests/test_discovery.py`: mDNS packets and network search against a fake responder.
 - `tests/test_zpl.py`: `~HQES` flags, label and graphics parsing, encoding lint.
 - `tests/test_diagnose.py`: the diagnosis with a fake sysfs (driver, permissions, CUPS), a simulated network printer (with and without the service running) and an invalid configuration.
+- `tests/test_troubleshoot.py`: the checks of "Not printing?" and its fixes.
+- `tests/test_mcp.py`: the MCP server (protocol, tools, masking of the label text).
 - `tests/test_js.py`: runs the viewer's JavaScript unit tests (`tests/js`, `node --test`; skipped without `node`): HTML escaping, language detection and the completeness of every translation.
 - `tests/test_config.py`: `config.json` checks (wrong types, typos, invalid JSON) and that `config.example.json` stays valid.
 - `tests/test_devices.py`: USB discovery with a fake sysfs and the USB transport over a pty.
@@ -289,8 +314,9 @@ python3 tools/serve_test_page.py        # https://localhost:8443/browser.html, t
 | `convert.py`, `discovery.py` | Image/PDF to ZPL; mDNS search |
 | `config.py`, `settings.py` | `config.json` defaults and checks; the viewer's settings and website approval |
 | `control.py`, `tray.py` | `zebra-print-bridge-ctl` and start at login; the top-bar icon |
-| `diagnose.py` | `zebra-print-bridge-ctl diagnose` |
-| `static/` | The viewer, plain ES modules with no build step: `app.js` (printers, jobs, editor, preview), `settings.js`, `i18n.js`, `common.js` (fetch, toast, storage), `html.js` and `style.css` |
+| `diagnose.py`, `troubleshoot.py` | `zebra-print-bridge-ctl diagnose`; the checks of the viewer's "Not printing?" page |
+| `mcp_server.py` | `zebra-print-bridge-ctl mcp`, for AI assistants |
+| `static/` | The viewer, plain ES modules with no build step: `app.js` (printers, jobs, editor, preview), `settings.js`, `help.js` ("Not printing?"), `i18n.js`, `common.js` (fetch, toast, storage), `html.js` and `style.css` |
 
 The viewer builds its markup with the `` html`...` `` template from `html.js`: every interpolated value is escaped unless it is itself an `html` fragment, so printer names, websites or ZPL cannot inject markup. Use `tHtml()` only for translations that contain tags.
 
