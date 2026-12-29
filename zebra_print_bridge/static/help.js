@@ -1,5 +1,6 @@
 // "Not printing?" view: automatic checks, a test label, and what to do about what came out.
 import { refresh, state } from './app.js';
+import { loadAssistant, renderAssistant, setupAssistant } from './assistant.js';
 import { $, api, toast } from './common.js';
 import { html, setHtml } from './html.js';
 import { currentLang, t, tHtml } from './i18n.js';
@@ -80,12 +81,22 @@ function reportCard() {
   </section>`;
 }
 
-export function renderHelp() {
+function renderHelp() {
   if (!state) return;
-  setHtml($('#help-view'), html`<div class="settings">${checksCard()}${testCard()}${reportCard()}</div>`);
+  setHtml($('#help-main'), html`${checksCard()}${testCard()}${reportCard()}`);
 }
 
-export async function runChecks() {
+export function openHelp() {
+  loadAssistant();
+  return runChecks();
+}
+
+export function translateHelp() {
+  renderAssistant();
+  renderHelp();
+}
+
+async function runChecks() {
   if (checking || !state) return;
   checking = true;
   renderHelp();
@@ -141,6 +152,7 @@ async function command(name) {
 }
 
 export function setupHelp() {
+  setupAssistant(() => printerUid, runChecks);
   const root = $('#help-view');
   root.addEventListener('click', async (e) => {
     const { fix, outcome: chosen, job } = e.target.dataset;

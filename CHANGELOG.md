@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **AI assistant** in "Not printing?" (optional, with your own OpenRouter key or any OpenAI-compatible service,
+  local models included): checks the printer, fixes what it can, prints a test label, asks what came out and
+  concludes. Its limits are enforced by the service, and the text of the labels is masked.
+- `settings.json` is readable only by its user.
+
 ## 0.5.0
 
 - **"Not printing?" page** in the viewer: automatic checks of a printer with buttons to fix what can be fixed

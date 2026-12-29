@@ -15,9 +15,12 @@ import time
 from fnmatch import fnmatchcase
 from pathlib import Path
 
+from .config import KEY_RE
+
 log = logging.getLogger(__name__)
 
 EMPTY = {"network_printers": [], "default_printer": None, "origins": {"allowed": [], "denied": []}}
+MODEL_RE = re.compile(r"[A-Za-z0-9][\w./:@~-]{0,99}")
 ORIGIN_RE = re.compile(r"^(https?)://[A-Za-z0-9.\-\[\]:]+$")
 HOST_RE = re.compile(r"^[A-Za-z0-9.\-:\[\]]+$")
 
@@ -44,21 +47,43 @@ class SettingsStore:
         except (OSError, ValueError):
             data = {}
         origins = data.get("origins") or {}
+        assistant = data.get("assistant") or {}
         return {
             "network_printers": [p for p in data.get("network_printers", []) if p.get("host")],
             "default_printer": data.get("default_printer"),
             "origins": {"allowed": list(origins.get("allowed", [])), "denied": list(origins.get("denied", []))},
+            "assistant": {"api_key": assistant.get("api_key"), "model": assistant.get("model")},
         }
 
     def _save(self):
         self.path.parent.mkdir(parents=True, exist_ok=True)
         tmp = self.path.with_suffix(".tmp")
-        tmp.write_text(json.dumps(self._data, indent=2, ensure_ascii=False), encoding="utf-8")
+        # Only for the user: it may hold the assistant's API key.
+        with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8") as fh:
+            os.fchmod(fh.fileno(), 0o600)
+            fh.write(json.dumps(self._data, indent=2, ensure_ascii=False))
         tmp.replace(self.path)
 
     def snapshot(self) -> dict:
+        """Everything but the assistant's settings, which have the API key."""
         with self._lock:
-            return json.loads(json.dumps(self._data))
+            return json.loads(json.dumps({k: v for k, v in self._data.items() if k != "assistant"}))
+
+    # --- AI assistant -----------------------------------------------------------------
+
+    def assistant(self) -> dict:
+        """{"api_key", "model"} set in the viewer (None: the one in config.json)."""
+        with self._lock:
+            return dict(self._data["assistant"])
+
+    def set_assistant(self, **changes):
+        """api_key and/or model; empty goes back to config.json's."""
+        for key, pattern in (("api_key", KEY_RE), ("model", MODEL_RE)):
+            if changes.get(key) and not pattern.fullmatch(changes[key]):
+                raise SettingsError(f"Invalid {key}")
+        with self._lock:
+            self._data["assistant"].update({key: value or None for key, value in changes.items()})
+            self._save()
 
     # --- network printers -----------------------------------------------------------
 

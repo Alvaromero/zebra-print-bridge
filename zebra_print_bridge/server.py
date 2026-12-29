@@ -9,6 +9,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit
 
 from . import __version__, convert, ui
+from .assistant import Assistant
 from .config import state_dir
 from .devices import PrinterNotFound, Registry
 from .jobs import JobLog
@@ -42,6 +43,7 @@ class BridgeServer(ThreadingHTTPServer):
         )
         self.status = StatusMonitor(self.registry, config["encoding"])
         self.labelary = LabelaryClient(config["labelary_url"]) if config["labelary_url"] else None
+        self.assistant = Assistant(self)
         self.stopped_from_viewer = False
         super().__init__((config["host"], config["port"]), Handler)
         self.viewer_url = f"http://127.0.0.1:{self.server_address[1]}/ui"

@@ -6,7 +6,9 @@ import copy
 import difflib
 import json
 import os
+import re
 from pathlib import Path
+from urllib.parse import urlsplit
 
 DEFAULTS = {
     # Listen on loopback only: anyone on the network could otherwise print or read the printers.
@@ -45,6 +47,14 @@ DEFAULTS = {
     # ZPL preview service. The viewer only calls it after the user turns preview on,
     # because it sends the ZPL off the machine. null disables it completely.
     "labelary_url": "https://api.labelary.com",
+    # AI assistant of the viewer's "Not printing?" page: any service with OpenAI's chat completions
+    # API (http only for a model on this computer). It is off until there is a key, which each user
+    # can also set in the viewer. base_url null removes the assistant.
+    "assistant": {
+        "base_url": "https://openrouter.ai/api/v1",
+        "api_key": None,
+        "model": "anthropic/claude-haiku-5.5",
+    },
     # [{"host": "10.0.0.50", "port": 9100, "name": "Zebra Dock 1", "uid": "optional"}]
     # The viewer can add more; they are stored in settings_file.
     "network_printers": [],
@@ -128,6 +138,7 @@ def load_config(path=None, overrides=None, system_path=None) -> dict:
     path = Path(path) if path else default_config_path()
     system_path = Path(system_path) if system_path else system_config_path()
     loaded = []
+    exposed = []
     origins = []  # allowed_origins of every file that sets it, in order
     for file in (system_path, path):
         if loaded and file.resolve() == Path(loaded[0]).resolve():
@@ -139,6 +150,8 @@ def load_config(path=None, overrides=None, system_path=None) -> dict:
         if isinstance(data.get("allowed_origins"), list):
             origins += [o for o in data["allowed_origins"] if o not in origins]
         config = _merge(config, data)
+        if isinstance(data.get("assistant"), dict) and data["assistant"].get("api_key") and file.stat().st_mode & 0o044:
+            exposed.append(f"{file}: other users of this computer can read assistant.api_key in it")
     if len(loaded) == 2 and isinstance(config["allowed_origins"], list):
         config["allowed_origins"] = origins
     if overrides:
@@ -149,7 +162,7 @@ def load_config(path=None, overrides=None, system_path=None) -> dict:
     errors, warnings = check(config)
     if errors:
         raise ConfigError(f"{source}:\n  " + "\n  ".join(errors + warnings))
-    config["_warnings"] = [f"{source}: {warning}" for warning in warnings]
+    config["_warnings"] = [f"{source}: {warning}" for warning in warnings] + exposed
     return config
 
 
@@ -160,6 +173,8 @@ INTEGERS = {"port", "max_jobs"}
 NETWORK_PRINTER_KEYS = {"host", "port", "name", "uid"}
 OVERRIDE_KEYS = {"uid", "name"}
 USB_KEYS = {"enabled"}
+ASSISTANT_KEYS = {"base_url", "api_key", "model"}
+KEY_RE = re.compile(r"[!-~]{1,500}")  # goes in an HTTP header
 LOG_LEVELS = {"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"}
 
 
@@ -184,7 +199,10 @@ def _type_error(key: str, value) -> str | None:
         ok, expected = isinstance(value, list), "a list ([...])"
     else:
         ok, expected = isinstance(value, dict), "an object ({...})"
-    return None if ok else f"{key} must be {expected}, not {json.dumps(value)}"
+    if ok:
+        return None
+    # Someone may write the API key in the wrong place: never repeat it in a message.
+    return f"{key} must be {expected}" + ("" if key == "assistant" else f", not {json.dumps(value)}")
 
 
 def _unknown(keys, known, where: str) -> list:
@@ -201,6 +219,28 @@ def _valid_port(value) -> bool:
         return 0 < int(value) < 65536 and not isinstance(value, bool)
     except (TypeError, ValueError):
         return False
+
+
+def _assistant_errors(assistant: dict) -> list:
+    errors = [
+        f"assistant.{key} must be text or null"
+        for key in sorted(ASSISTANT_KEYS)
+        if not (assistant.get(key) is None or isinstance(assistant[key], str))
+    ]
+    if errors:
+        return errors
+    if assistant.get("api_key") and not KEY_RE.fullmatch(assistant["api_key"]):
+        errors.append("assistant.api_key has spaces or characters that no key has")
+    if assistant.get("base_url"):
+        try:
+            url = urlsplit(assistant["base_url"])
+            local = url.hostname in ("127.0.0.1", "localhost", "::1")
+            valid = bool(url.hostname) and (url.scheme == "https" or (url.scheme == "http" and local))
+        except ValueError:
+            valid = False
+        if not valid:
+            errors.append("assistant.base_url must start with https:// (http:// only for this computer)")
+    return errors
 
 
 def check(config: dict) -> tuple:
@@ -231,6 +271,10 @@ def check(config: dict) -> tuple:
         if not isinstance(config["usb"].get("enabled", True), bool):
             errors.append("usb.enabled must be true or false")
         warnings += _unknown(config["usb"], USB_KEYS, "usb.")
+
+    if valid("assistant"):
+        errors += _assistant_errors(config["assistant"])
+        warnings += _unknown(config["assistant"], ASSISTANT_KEYS, "assistant.")
 
     for i, printer in enumerate(config["network_printers"] if valid("network_printers") else []):
         where = f"network_printers[{i}]"
