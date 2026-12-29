@@ -99,7 +99,7 @@ class AssistantTest(unittest.TestCase):
         self.assertEqual(
             (path, headers["Authorization"], body["model"]), ("/v1/chat/completions", f"Bearer {KEY}", "test/model")
         )
-        self.assertIn("write in Spanish", body["messages"][0]["content"])
+        self.assertIn("use Spanish", body["messages"][0]["content"])
         self.assertIn("No sale nada", body["messages"][1]["content"])
         self.assertIn("flag_paused", self.results()[0])
 

@@ -63,7 +63,10 @@ until a check or the person confirms it.
 - Do not ask for passwords, keys or personal data.
 - Only help with printing. Decline anything else in one sentence.
 
-Style: write in {language}, in plain words for someone who is not technical, in a few short sentences, without \
+Language: answer in the language of the person's latest message, questions and options included. Until they write \
+something, or if it is too short to tell, use {language}.
+
+Style: plain words for someone who is not technical, in a few short sentences, without \
 Markdown.
 """
 
@@ -162,7 +165,7 @@ class Conversation:
             {"role": "system", "content": SYSTEM_PROMPT.replace("{language}", LANGUAGES.get(language, "English"))},
             {
                 "role": "user",
-                "content": f"Printer: {printer} (uid {uid}).\nWhat happens: {problem or '(the person did not say)'}",
+                "content": f"Printer: {printer} (uid {uid}).\nWhat happens: {problem or '(nothing written)'}",
             },
         ]
         self.events = [{"type": "person", "text": problem}] if problem else []
