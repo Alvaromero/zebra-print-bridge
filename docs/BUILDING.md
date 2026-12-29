@@ -20,7 +20,7 @@ There are two packages. Both are written to `dist/`, which is not committed:
 1. **Bump the version.** It lives in one place, `zebra_print_bridge/__init__.py`:
 
    ```python
-   __version__ = "0.4.1"
+   __version__ = "0.5.1"
    ```
 
    The `.deb` and the wheel read it from there. Always bump it before distributing: `apt` does not treat a package with the same version as an upgrade.
@@ -39,7 +39,7 @@ There are two packages. Both are written to `dist/`, which is not committed:
 
    ```bash
    git switch main && git pull
-   git tag v0.4.1 && git push origin v0.4.1
+   git tag v0.5.1 && git push origin v0.5.1
    ```
 
    The [Release workflow](../.github/workflows/release.yml) checks that the tag matches `__version__`, runs the tests, builds the `.deb` and the wheel on GitHub, and publishes them with `SHA256SUMS` and a signed build provenance attestation. Point your team to the release page instead of sending files: they can check that what they install was built from the public code (README, "Verifying a download"). Sections 3 and 4 below are for building locally.

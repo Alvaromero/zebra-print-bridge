@@ -49,6 +49,8 @@ sha256sum -c SHA256SUMS --ignore-missing     # the file is the one published
 gh attestation verify zebra-print-bridge_<version>_all.deb --repo Alvaromero/zebra-print-bridge   # it was built here, from the tag
 ```
 
+`gh attestation` needs `gh` 2.49 or newer; the one in Ubuntu's repositories may be older.
+
 To look inside the package before installing it:
 
 ```bash

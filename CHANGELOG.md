@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.0
 
 - **"Not printing?" page** in the viewer: automatic checks of a printer with buttons to fix what can be fixed
   from there, a test label with advice depending on what came out, and a report to copy.
